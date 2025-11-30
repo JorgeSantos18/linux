@@ -1048,6 +1048,18 @@ int __init_memblock memblock_reserved_mark_noinit(phys_addr_t base, phys_addr_t 
 				    MEMBLOCK_RSRV_NOINIT);
 }
 
+int __init_memblock memblock_mark_approx(phys_addr_t base, phys_addr_t size)
+{
+	return memblock_setclr_flag(&memblock.memory, base, size, 1,
+				    MEMBLOCK_APPROX);
+}
+
+__init int memblock_clear_approx(phys_addr_t base, phys_addr_t size)
+{
+	return memblock_setclr_flag(&memblock.memory, base, size, 0,
+				    MEMBLOCK_APPROX);
+}
+
 static bool should_skip_region(struct memblock_type *type,
 			       struct memblock_region *m,
 			       int nid, int flags)
@@ -1078,6 +1090,10 @@ static bool should_skip_region(struct memblock_type *type,
 	/* skip driver-managed memory unless we were asked for it explicitly */
 	if (!(flags & MEMBLOCK_DRIVER_MANAGED) && memblock_is_driver_managed(m))
 		return true;
+
+	/* skip nomap memory unless we were asked for it explicitly */
+	// if ( memblock_is_approx(m))
+	// 	return true;
 
 	return false;
 }
@@ -1459,7 +1475,10 @@ phys_addr_t __init memblock_alloc_range_nid(phys_addr_t size,
 again:
 	found = memblock_find_in_range_node(size, align, start, end, nid,
 					    flags);
-	if (found && !memblock_reserve(found, size))
+
+
+	
+	if (found && !memblock_reserve(found, size) && !memblock_is_approx_memory(found))
 		goto done;
 
 	if (numa_valid_node(nid) && !exact_nid) {
@@ -1785,6 +1804,8 @@ void __init memblock_enforce_memory_limit(phys_addr_t limit)
 			      PHYS_ADDR_MAX);
 }
 
+
+
 void __init memblock_cap_memory_range(phys_addr_t base, phys_addr_t size)
 {
 	int start_rgn, end_rgn;
@@ -1869,6 +1890,15 @@ bool __init_memblock memblock_is_map_memory(phys_addr_t addr)
 	if (i == -1)
 		return false;
 	return !memblock_is_nomap(&memblock.memory.regions[i]);
+}
+
+bool __init_memblock memblock_is_approx_memory(phys_addr_t addr)
+{
+	int i = memblock_search(&memblock.memory, addr);
+
+	if (i == -1)
+		return false;
+	return memblock_is_approx(&memblock.memory.regions[i]);
 }
 
 int __init_memblock memblock_search_pfn_nid(unsigned long pfn,
