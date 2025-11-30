@@ -137,6 +137,60 @@ static int __init of_numa_parse_distance_map(void)
 	return ret;
 }
 
+static int __init of_numa_parse_approx_map_v1(struct device_node *map)
+{
+	const __be32 *matrix;
+	int entry_count;
+	int i;
+
+	pr_info("parsing numa-approx-map-v1\n");
+
+	matrix = of_get_property(map, "approx-matrix", NULL);
+	if (!matrix) {
+		pr_err("No distance-matrix property in distance-map\n");
+		return -EINVAL;
+	}
+
+	entry_count = of_property_count_u32_elems(map, "approx-matrix");
+	if (entry_count <= 0) {
+		pr_err("Invalid approx-matrix\n");
+		return -EINVAL;
+	}
+
+	for (i = 0; i + 1 < entry_count; i += 2) {
+		u32 node, approx_level;
+
+		node = of_read_number(matrix, 1);
+		matrix++;
+		approx_level = of_read_number(matrix, 1);
+		matrix++;
+
+		numa_set_approx_level(node, approx_level);
+
+		if (approx_level == 0) 
+			node_set(node, def_alloc_nodemask);
+	}
+
+	return 0;
+}
+
+
+
+static int __init of_numa_parse_approx_map(void)
+{
+	int ret = 0;
+	struct device_node *np;
+
+	np = of_find_compatible_node(NULL, NULL,
+				     "numa-approx-map-v1");
+	if (np)
+		ret = of_numa_parse_approx_map_v1(np);
+
+	of_node_put(np);
+	return ret;
+}
+
+
 int of_node_to_nid(struct device_node *device)
 {
 	struct device_node *np;
@@ -182,5 +236,10 @@ int __init of_numa_init(void)
 	r = of_numa_parse_memory_nodes();
 	if (r)
 		return r;
+    	r =  of_numa_parse_approx_map();
+	if (r)
+		return r;
+	
 	return of_numa_parse_distance_map();
+
 }

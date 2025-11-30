@@ -22,6 +22,8 @@ static int cpu_to_node_map[NR_CPUS] = { [0 ... NR_CPUS-1] = NUMA_NO_NODE };
 
 static int numa_distance_cnt;
 static u8 *numa_distance;
+int numa_approx_levels_cnt;
+static u8 *numa_approx_levels;
 bool numa_off;
 
 static __init int numa_parse_early_param(char *opt)
@@ -339,6 +341,86 @@ int __node_distance(int from, int to)
 	return numa_distance[from * numa_distance_cnt + to];
 }
 EXPORT_SYMBOL(__node_distance);
+
+
+/**
+ * numa_reset_approx_levels - Reset NUMA distance table
+ *
+ * The current table is freed.  The next numa_set_distance() call will
+ * create a new one.
+ */
+void __init numa_reset_approx_levels(void)
+{
+	size_t size = numa_approx_levels_cnt * numa_approx_levels_cnt * sizeof(numa_approx_levels[0]);
+
+	/* numa_distance could be 1LU marking allocation failure, test cnt */
+	if (numa_approx_levels_cnt)
+		memblock_free(numa_approx_levels, size);
+	numa_approx_levels_cnt = 0;
+	numa_approx_levels = NULL;	/* enable table creation */
+}
+
+static int __init numa_alloc_approx_level(void)
+{
+	nodemask_t nodes_parsed;
+	size_t size;
+	int i, j, cnt = 0;
+
+
+	size = nr_node_ids * nr_node_ids * sizeof(numa_approx_levels[0]);
+
+	numa_approx_levels = memblock_alloc(size, PAGE_SIZE);
+	if (!numa_approx_levels) {
+		pr_warn("Warning: can't allocate approximate levels table!\n");
+		/* don't retry until explicitly reset */
+		numa_approx_levels = (void *)1LU;
+		return -ENOMEM;
+	}
+
+	numa_approx_levels_cnt = cnt;
+
+	/* fill with the default distances */
+	for (i = 0; i < nr_node_ids; i++)
+		numa_approx_levels[i] = 0;
+	
+	printk(KERN_DEBUG "NUMA: Initialized distance table, cnt=%d\n", nr_node_ids);
+
+	return 0;
+}
+
+/**
+ * numa_set_approx_level - Set NUMA distance from one NUMA to another
+ * @from: the 'from' node to set distance
+ * @to: the 'to'  node to set distance
+ * @distance: NUMA distance
+ *
+ * Set the distance from node @from to @to to @distance.  If distance table
+ * doesn't exist, one which is large enough to accommodate all the currently
+ * known nodes will be created.
+ *
+ * If such table cannot be allocated, a warning is printed and further
+ * calls are ignored until the distance table is reset with
+ * numa_reset_distance().
+ *
+ * If @from or @to is higher than the highest known node or lower than zero
+ * at the time of table creation or @distance doesn't make sense, the call
+ * is ignored.
+ * This is to allow simplification of specific NUMA config implementations.
+ */
+void __init numa_set_approx_level(int node, int approx_level)
+{
+	if (!numa_approx_levels && numa_alloc_approx_level() < 0)
+		return;
+
+
+	numa_approx_levels[node] = approx_level;
+}
+
+int __numa_approx_levels(int node)
+{
+	return numa_approx_levels[node];
+}
+EXPORT_SYMBOL(__numa_approx_levels);
 
 static int __init numa_register_nodes(void)
 {
