@@ -66,6 +66,8 @@ typedef int __bitwise fpi_t;
 /* No special request */
 #define FPI_NONE		((__force fpi_t)0)
 
+#define GFP_PGTABLE_KERNEL	(GFP_KERNEL | __GFP_ZERO)
+
 /*
  * Skip free page reporting notification for the (possibly merged) page.
  * This does not hinder free page reporting from grabbing the page,
@@ -206,6 +208,8 @@ nodemask_t node_states[NR_NODE_STATES] __read_mostly = {
 EXPORT_SYMBOL(node_states);
 
 gfp_t gfp_allowed_mask __read_mostly = GFP_BOOT_MASK;
+
+nodemask_t def_alloc_nodemask __read_mostly;
 
 #ifdef CONFIG_HUGETLB_PAGE_SIZE_VARIABLE
 unsigned int pageblock_order __read_mostly;
@@ -4455,8 +4459,21 @@ static inline bool prepare_alloc_pages(gfp_t gfp_mask, unsigned int order,
 {
 	ac->highest_zoneidx = gfp_zone(gfp_mask);
 	ac->zonelist = node_zonelist(preferred_nid, gfp_mask);
-	ac->nodemask = nodemask;
 	ac->migratetype = gfp_migratetype(gfp_mask);
+
+	if (!nodemask) {
+		/* Non-DRAM node is preferred node */
+		if (!node_isset(preferred_nid, def_alloc_nodemask))
+			/*
+			 * With MPOL_PREFERRED policy, once PMEM is allowed,
+			 * can falback to all memory nodes.
+			 */
+			ac->nodemask = &node_states[N_MEMORY];
+		else
+			ac->nodemask = &def_alloc_nodemask;
+	} else
+		ac->nodemask = nodemask;
+
 
 	if (cpusets_enabled()) {
 		*alloc_gfp |= __GFP_HARDWALL;
@@ -4464,11 +4481,14 @@ static inline bool prepare_alloc_pages(gfp_t gfp_mask, unsigned int order,
 		 * When we are in the interrupt context, it is irrelevant
 		 * to the current task context. It means that any node ok.
 		 */
-		if (in_task() && !ac->nodemask)
+		if (in_task() && nodes_equal(*ac->nodemask, def_alloc_nodemask))
 			ac->nodemask = &cpuset_current_mems_allowed;
 		else
 			*alloc_flags |= ALLOC_CPUSET;
 	}
+
+	// if (*alloc_gfp & GFP_PGTABLE_KERNEL)
+	// 	ac->nodemask = &def_alloc_nodemask;
 
 	might_alloc(gfp_mask);
 

@@ -95,6 +95,7 @@
 #include <linux/minmax.h>
 #include <linux/nodemask_types.h>
 #include <linux/numa.h>
+#include <asm/numa.h>
 #include <linux/random.h>
 
 extern nodemask_t _unused_nodemask_arg_;
@@ -280,9 +281,12 @@ static inline unsigned int __next_node(int n, const nodemask_t *srcp)
 static inline unsigned int __next_node_in(int node, const nodemask_t *srcp)
 {
 	unsigned int ret = __next_node(node, srcp);
-
+    
 	if (ret == MAX_NUMNODES)
 		ret = __first_node(srcp);
+	else if(numa_approx_levels(ret) !=0) {
+		ret = __next_node_in(ret,srcp);
+	}
 	return ret;
 }
 

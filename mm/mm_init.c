@@ -349,8 +349,29 @@ static void __init find_zone_movable_pfns_for_nodes(void)
 	int usable_nodes = nodes_weight(node_states[N_MEMORY]);
 	struct memblock_region *r;
 
+	int is_approx_regions_found = 0;
+
 	/* Need to find movable_zone earlier when movable_node is specified. */
 	find_usable_zone_for_movable();
+
+
+	for_each_mem_region(r) {
+
+		nid = memblock_get_region_node(r);
+		if (numa_approx_levels(nid) != 0) {
+			usable_startpfn = memblock_region_memory_base_pfn(r);
+			zone_movable_pfn[nid] = zone_movable_pfn[nid] ?
+			min(usable_startpfn, zone_movable_pfn[nid]) :
+			usable_startpfn;	
+
+			is_approx_regions_found = 1;
+		}
+	}
+
+	if (is_approx_regions_found) {
+		pr_info("Find approx memory regions, set movable pfn for each node\n");
+		goto out2;
+	}
 
 	/*
 	 * If movable_node is specified, ignore kernelcore and movablecore

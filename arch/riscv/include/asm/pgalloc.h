@@ -16,6 +16,22 @@
 #define __HAVE_ARCH_PUD_FREE
 #include <asm-generic/pgalloc.h>
 
+
+
+
+static unsigned long __get_free_pgtable_pages(gfp_t gfp_mask,
+						     unsigned int order)
+{
+	struct page *page;
+
+	page = alloc_pages_node(numa_node_id(), gfp_mask | __GFP_COMP, order);
+	if (!page)
+		return 0;
+	return (unsigned long) page_address(page);
+
+	
+}
+
 static inline void riscv_tlb_remove_ptdesc(struct mmu_gather *tlb, void *pt)
 {
 	if (riscv_use_sbi_for_rfence())
@@ -123,7 +139,7 @@ static inline p4d_t *p4d_alloc_one(struct mm_struct *mm, unsigned long addr)
 
 		if (mm == &init_mm)
 			gfp = GFP_PGTABLE_KERNEL;
-		return (p4d_t *)get_zeroed_page(gfp);
+		return (p4d_t *)__get_free_pgtable_pages(gfp | __GFP_ZERO,0); 
 	}
 
 	return NULL;
@@ -161,7 +177,7 @@ static inline pgd_t *pgd_alloc(struct mm_struct *mm)
 {
 	pgd_t *pgd;
 
-	pgd = (pgd_t *)__get_free_page(GFP_KERNEL);
+	pgd = (pgd_t *)__get_free_pgtable_pages(GFP_KERNEL,0);
 	if (likely(pgd != NULL)) {
 		memset(pgd, 0, USER_PTRS_PER_PGD * sizeof(pgd_t));
 		/* Copy kernel mappings */

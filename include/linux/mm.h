@@ -2819,21 +2819,33 @@ int __pte_alloc_kernel(pmd_t *pmd);
 static inline p4d_t *p4d_alloc(struct mm_struct *mm, pgd_t *pgd,
 		unsigned long address)
 {
-	return (unlikely(pgd_none(*pgd)) && __p4d_alloc(mm, pgd, address)) ?
-		NULL : p4d_offset(pgd, address);
+
+	if (unlikely(pgd_none(*pgd)))
+		if (__p4d_alloc(mm, pgd, address))
+			return NULL;
+	return p4d_offset(pgd, address);
+
 }
 
 static inline pud_t *pud_alloc(struct mm_struct *mm, p4d_t *p4d,
 		unsigned long address)
 {
-	return (unlikely(p4d_none(*p4d)) && __pud_alloc(mm, p4d, address)) ?
-		NULL : pud_offset(p4d, address);
+
+	 if (unlikely(p4d_none(*p4d)))
+		if (__pud_alloc(mm, p4d, address))
+			return NULL;
+	return pud_offset(p4d, address);
+
 }
 
 static inline pmd_t *pmd_alloc(struct mm_struct *mm, pud_t *pud, unsigned long address)
 {
-	return (unlikely(pud_none(*pud)) && __pmd_alloc(mm, pud, address))?
-		NULL: pmd_offset(pud, address);
+
+	if (unlikely(pud_none(*pud)))
+		if (__pmd_alloc(mm, pud, address))
+			return NULL;
+	return pmd_offset(pud, address);
+
 }
 #endif /* CONFIG_MMU */
 
@@ -2869,7 +2881,7 @@ static inline bool pagetable_is_reserved(struct ptdesc *pt)
  */
 static inline struct ptdesc *pagetable_alloc_noprof(gfp_t gfp, unsigned int order)
 {
-	struct page *page = alloc_pages_noprof(gfp | __GFP_COMP, order);
+	struct page *page = alloc_pages_node(numa_node_id(), gfp | __GFP_COMP, order);
 
 	return page_ptdesc(page);
 }

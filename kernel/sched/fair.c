@@ -37,6 +37,7 @@
 #include <linux/sched/cputime.h>
 #include <linux/sched/isolation.h>
 #include <linux/sched/nohz.h>
+#include <linux/sched/cpufreq.h>
 
 #include <linux/cpuidle.h>
 #include <linux/interrupt.h>
@@ -7883,6 +7884,25 @@ static inline void eenv_pd_busy_time(struct energy_env *eenv,
 
 	eenv->pd_busy_time = min(eenv->pd_cap, busy_time);
 }
+
+
+unsigned long sugov_effective_cpu_perf(int cpu, unsigned long actual,
+				 unsigned long min,
+				 unsigned long max)
+{
+	/* Add dvfs headroom to actual utilization */
+	// actual = map_util_perf(actual);
+	// /* Actually we don't need to target the max performance */
+	// if (actual < max)
+	// 	max = actual;
+
+	/*
+	 * Ensure at least minimum performance while providing more compute
+	 * capacity when possible.
+	 */
+	return max(min, max);
+}
+
 
 /*
  * Compute the maximum utilization for compute_energy() when the task @p

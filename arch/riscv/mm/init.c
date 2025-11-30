@@ -36,6 +36,7 @@
 #include <asm/tlbflush.h>
 
 #include "../kernel/head.h"
+#include "../include/asm/pgalloc.h"
 
 struct kernel_mapping kernel_map __ro_after_init;
 EXPORT_SYMBOL(kernel_map);
@@ -537,7 +538,7 @@ static phys_addr_t __meminit alloc_pud_late(uintptr_t va)
 {
 	unsigned long vaddr;
 
-	vaddr = __get_free_page(GFP_KERNEL);
+	vaddr = __get_free_pgtable_pages(GFP_KERNEL,0);
 	BUG_ON(!vaddr);
 	return __pa(vaddr);
 }
@@ -575,7 +576,7 @@ static phys_addr_t __meminit alloc_p4d_late(uintptr_t va)
 {
 	unsigned long vaddr;
 
-	vaddr = __get_free_page(GFP_KERNEL);
+	vaddr =  __get_free_pgtable_pages(GFP_KERNEL,0);
 	BUG_ON(!vaddr);
 	return __pa(vaddr);
 }
